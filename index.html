@@ -1,54 +1,47 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="utf-8">
-    <title>Моя первая страница</title>
+    <title>Мой проект: makeuglyboyscry</title>
 </head>
 <body>
-    <h1>Авторизация и база данных Firebase</h1>
+    <h1>Авторизация и база данных Firestore</h1>
     
-    <!-- Кнопки входа и выхода (ID уникальны) -->
+    <!-- Авторизация -->
     <button id="login-btn">Войти через GitHub</button>
     <button id="logout-btn" style="display: none;">Выйти из аккаунта</button>
     <div id="user-info" style="margin-top: 10px;"></div>
     <hr>
 
-    <!-- Кнопки для работы с БД -->
-    <button id="write-btn">Записать в БД</button>
-    <button id="read-btn">Прочитать из БД</button>
+    <!-- Работа с Firestore -->
+    <button id="write-btn">Записать в Firestore</button>
+    <button id="read-btn">Прочитать из Firestore</button>
     <pre id="db-data" style="background: #f0f0f0; padding: 10px; margin-top: 10px;"></pre>
-    <hr>
-    <a href="https://developer.mozilla.org/ru/docs/Web/HTML">Учить HTML на MDN</a>
 
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-      import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
-      // Исправлено: добавлены onAuthStateChanged и signOut в импорт
       import { getAuth, signInWithPopup, GithubAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-      import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+      // Изменено: импортируем Firestore вместо Realtime Database
+      import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
       const firebaseConfig = {
-        apiKey: "AIzaSyDIaQ9AHvRAyiXxnr1Ltgoba5LLREuJSU4",
-        authDomain: "hot4tv-8e491.firebaseapp.com",
-        databaseURL: "https://hot4tv-8e491-default-rtdb.firebaseio.com",
-        projectId: "hot4tv-8e491",
-        storageBucket: "hot4tv-8e491.firebasestorage.app",
-        messagingSenderId: "1063472164821",
-        appId: "1:1063472164821:web:daf445b54cca1e326a175c",
-        measurementId: "G-ZS96YNYM6Y"
+        apiKey: "ВАШ_API_KEY", // Получите в настройках проекта makeuglyboyscry в консоли Firebase
+        authDomain: "makeuglyboyscry.firebaseapp.com",
+        projectId: "makeuglyboyscry",
+        storageBucket: "makeuglyboyscry.appspot.com",
+        messagingSenderId: "446798575348",
+        appId: "ВАШ_APP_ID" // Получите в настройках проекта makeuglyboyscry
       };
 
       const app = initializeApp(firebaseConfig);
-      const analytics = getAnalytics(app);
       const auth = getAuth(app);
       const provider = new GithubAuthProvider();
-      const db = getDatabase(app);
+      const db = getFirestore(app); // Инициализация Firestore
 
       const loginBtn = document.getElementById("login-btn");
       const logoutBtn = document.getElementById("logout-btn");
       const userInfoDiv = document.getElementById("user-info");
 
-      // Отслеживание состояния авторизации (управляет UI)
       onAuthStateChanged(auth, (user) => {
         if (user) {
           loginBtn.style.display = "none";
@@ -61,62 +54,52 @@
         } else {
           loginBtn.style.display = "inline-block";
           logoutBtn.style.display = "none";
-          userInfoDiv.innerHTML = "<p>Вы не авторизованы. Пожалуйста, войдите.</p>";
+          userInfoDiv.innerHTML = "<p>Вы не авторизованы.</p>";
         }
       });
 
-      // Вход через GitHub
       loginBtn.addEventListener("click", () => {
-        signInWithPopup(auth, provider)
-          .catch((error) => {
-            console.error("Ошибка входа:", error);
-            alert("Ошибка входа: " + error.message);
-          });
+        signInWithPopup(auth, provider).catch((error) => console.error("Ошибка входа:", error));
       });
 
-      // Выход из аккаунта
       logoutBtn.addEventListener("click", () => {
-        signOut(auth)
-          .then(() => alert("Вы успешно вышли из аккаунта!"))
-          .catch((error) => console.error("Ошибка при выходе:", error));
+        signOut(auth).catch((error) => console.error("Ошибка выхода:", error));
       });
 
-      // Запись данных в Realtime Database
-      document.getElementById("write-btn").addEventListener("click", () => {
+      // Запись в Firestore
+      document.getElementById("write-btn").addEventListener("click", async () => {
         const user = auth.currentUser;
-        if (!user) {
-          alert("Сначала авторизуйтесь!");
-          return;
-        }
+        if (!user) return alert("Сначала авторизуйтесь!");
 
-        set(ref(db, 'users/' + user.uid), {
-          username: user.displayName || "Без имени",
-          email: user.email,
-          photo: user.photoURL,
-          lastLogin: new Date().toString()
-        })
-        .then(() => alert("Данные успешно сохранены в БД!"))
-        .catch((error) => console.error("Ошибка записи:", error));
+        try {
+          await setDoc(doc(db, "users", user.uid), {
+            username: user.displayName || "Без имени",
+            email: user.email,
+            photo: user.photoURL,
+            lastLogin: new Date().toString()
+          });
+          alert("Данные сохранены в Firestore!");
+        } catch (error) {
+          console.error("Ошибка записи:", error);
+          alert("Ошибка записи. Проверьте правила безопасности Firestore!");
+        }
       });
 
-      // Чтение данных из Realtime Database
-      document.getElementById("read-btn").addEventListener("click", () => {
+      // Чтение из Firestore
+      document.getElementById("read-btn").addEventListener("click", async () => {
         const user = auth.currentUser;
-        if (!user) {
-          alert("Сначала авторизуйтесь!");
-          return;
-        }
+        if (!user) return alert("Сначала авторизуйтесь!");
 
-        const dbRef = ref(db);
-        get(child(dbRef, `users/${user.uid}`))
-          .then((snapshot) => {
-            if (snapshot.exists()) {
-              document.getElementById("db-data").textContent = JSON.stringify(snapshot.val(), null, 2);
-            } else {
-              document.getElementById("db-data").textContent = "Данные не найдены";
-            }
-          })
-          .catch((error) => console.error("Ошибка чтения:", error));
+        try {
+          const docSnap = await getDoc(doc(db, "users", user.uid));
+          if (docSnap.exists()) {
+            document.getElementById("db-data").textContent = JSON.stringify(docSnap.data(), null, 2);
+          } else {
+            document.getElementById("db-data").textContent = "Документ не найден";
+          }
+        } catch (error) {
+          console.error("Ошибка чтения:", error);
+        }
       });
     </script>
 </body>
